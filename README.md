@@ -4,13 +4,15 @@ A small, working Minotauris extension. It has a view, one MCP tool and one skill
 
 The point is to show the whole contract in one place before you reach for a framework.
 
+Most agent tools stop at a tool call. A Minotauris extension can also own a view, carry a skill and run on a schedule. The store can charge for it, and the developer keeps 90% of each sale. This is the smallest version of that.
+
 ## What is in the box
 
 | Path | What it is |
 |---|---|
 | `manifest.json` | The extension manifest. Identity, process, view, permissions and one skill. |
 | `ui/index.html` | The view. A sandboxed document the host loads at `ext://com.example.hello`. |
-| `ui/bridge.js` | The view side of the host bridge. About 120 lines, no dependencies. |
+| `ui/bridge.js` | The view side of the host bridge. About 140 lines, no dependencies. |
 | `ui/view.js` | The view logic. Calls `hello_greet` and prints the result. |
 | `server/main.cjs` | The extension process. An MCP server over stdio with one tool. |
 | `skills/hello.md` | A skill. Markdown the agent reads when the job needs it. |
@@ -31,8 +33,8 @@ It checks `initialize`, `tools/list` and `tools/call` over both framings the hos
 Copy this folder to the dev extensions directory and restart the app:
 
 ```sh
-mkdir -p ~/Minotauris/extensions-dev
-cp -R . ~/Minotauris/extensions-dev/com.example.hello
+mkdir -p ~/Minotauris/extensions-dev/com.example.hello
+rsync -a --exclude .git --exclude .github --exclude test ./ ~/Minotauris/extensions-dev/com.example.hello/
 ```
 
 The folder name must equal the manifest `id`. A mismatch is refused; it is not guessed.
