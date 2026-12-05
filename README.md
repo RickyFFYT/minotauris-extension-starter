@@ -11,12 +11,14 @@ Most agent tools stop at a tool call. A Minotauris extension can also own a view
 | Path | What it is |
 |---|---|
 | `manifest.json` | The extension manifest. Identity, process, view, permissions and one skill. |
+| `package.json` | The private package file. `npm test` runs both checks. |
 | `ui/index.html` | The view. A sandboxed document the host loads at `ext://com.example.hello`. |
 | `ui/bridge.js` | The view side of the host bridge. About 140 lines, no dependencies. |
 | `ui/view.js` | The view logic. Calls `hello_greet` and prints the result. |
 | `server/main.cjs` | The extension process. An MCP server over stdio with one tool. |
 | `skills/hello.md` | A skill. Markdown the agent reads when the job needs it. |
 | `test/smoke.mjs` | A test that spawns the process and speaks MCP to it. |
+| `test/manifest.mjs` | A test that checks the manifest fields and every authored path. |
 
 ## Try it without the app
 
@@ -79,7 +81,7 @@ The view is an iframe. It cannot read the app's storage or another extension's c
 
 `ui/bridge.js` implements that handshake and exposes `window.minotauris`. The SDK's `createExtensionBridgeClient` is the canonical client; `ui/bridge.js` is a no-build copy for this example. The host's CSP refuses inline script, so the view loads its scripts with `script src` tags.
 
-The view was checked against the protocol in the public SDK docs. It was not rendered inside the desktop app as part of this repository's test run. If the handshake changes, `bridge.js` is the one file to update.
+The view was checked against the protocol in the public SDK docs. It was not rendered inside the desktop app as part of this repository's test run. If the handshake changes, update `ui/bridge.js` to match the SDK's client.
 
 ## The process
 
