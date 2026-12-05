@@ -7,8 +7,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const serverPath = path.resolve(here, '..', 'server', 'main.cjs');
 
 class Client {
-  constructor(framing) {
-    this.framing = framing;
+  constructor(defaultFraming) {
+    this.defaultFraming = defaultFraming;
     this.buffer = Buffer.alloc(0);
     this.nextId = 1;
     this.pending = new Map();
@@ -25,11 +25,11 @@ class Client {
     });
   }
 
-  send(method, params) {
+  send(method, params, framing = this.defaultFraming) {
     const id = this.nextId++;
     const message = { jsonrpc: '2.0', id, method, params: params || {} };
     const body = JSON.stringify(message);
-    if (this.framing === 'newline') {
+    if (framing === 'newline') {
       this.child.stdin.write(body + '\n');
     } else {
       this.child.stdin.write(
@@ -51,13 +51,12 @@ class Client {
 
   drain() {
     for (;;) {
+      if (this.buffer.length === 0) return;
+
+      const head = this.buffer.subarray(0, Math.min(this.buffer.length, 16)).toString('ascii');
       let body = null;
-      if (this.framing === 'newline') {
-        const newline = this.buffer.indexOf('\n');
-        if (newline === -1) return;
-        body = this.buffer.subarray(0, newline).toString('utf8').trim();
-        this.buffer = this.buffer.subarray(newline + 1);
-      } else {
+
+      if (/^content-length:/i.test(head)) {
         const headerEnd = this.buffer.indexOf('\r\n\r\n');
         if (headerEnd === -1) return;
         const header = this.buffer.subarray(0, headerEnd).toString('ascii');
@@ -68,7 +67,15 @@ class Client {
         if (this.buffer.length < start + length) return;
         body = this.buffer.subarray(start, start + length).toString('utf8');
         this.buffer = this.buffer.subarray(start + length);
+      } else if (/^\s*\{/.test(head)) {
+        const newline = this.buffer.indexOf('\n');
+        if (newline === -1) return;
+        body = this.buffer.subarray(0, newline).toString('utf8').trim();
+        this.buffer = this.buffer.subarray(newline + 1);
+      } else {
+        return;
       }
+
       if (!body) continue;
       const message = JSON.parse(body);
       const resolve = this.pending.get(message.id);
@@ -84,39 +91,47 @@ class Client {
   }
 }
 
-async function exercise(framing, protocol) {
-  const client = new Client(framing);
+async function exercise(firstFraming, protocol, secondFraming) {
+  const client = new Client(firstFraming);
   try {
-    const init = await client.send('initialize', {
-      protocolVersion: protocol,
-      capabilities: {},
-      clientInfo: { name: 'smoke', version: '0.0.0' },
-    });
+    const init = await client.send(
+      'initialize',
+      {
+        protocolVersion: protocol,
+        capabilities: {},
+        clientInfo: { name: 'smoke', version: '0.0.0' },
+      },
+      firstFraming
+    );
     assert.equal(init.serverInfo.name, 'hello');
     assert.equal(init.protocolVersion, protocol);
 
-    const listed = await client.send('tools/list');
+    const listed = await client.send('tools/list', {}, secondFraming);
     assert.equal(listed.tools.length, 1);
     assert.equal(listed.tools[0].name, 'hello_greet');
 
-    const called = await client.send('tools/call', {
-      name: 'hello_greet',
-      arguments: { name: 'Ada' },
-    });
+    const called = await client.send(
+      'tools/call',
+      { name: 'hello_greet', arguments: { name: 'Ada' } },
+      secondFraming
+    );
     assert.equal(called.content[0].text, 'Hello, Ada.');
 
-    const bad = await client.send('tools/call', {
-      name: 'hello_greet',
-      arguments: { name: '' },
-    });
+    const bad = await client.send(
+      'tools/call',
+      { name: 'hello_greet', arguments: { name: '' } },
+      secondFraming
+    );
     assert.equal(bad.isError, true);
 
-    console.log('ok: ' + framing + ' framing, ' + protocol + ' protocol');
+    console.log('ok: ' + firstFraming + ' then ' + secondFraming + ', ' + protocol);
   } finally {
     client.stop();
   }
 }
 
-await exercise('content-length', '2025-11-25');
-await exercise('newline', '2026-07-28');
-console.log('ok: both framings and both protocols');
+await exercise('content-length', '2025-11-25', 'content-length');
+await exercise('newline', '2026-07-28', 'newline');
+await exercise('content-length', '2026-07-28', 'newline');
+await exercise('newline', '2025-11-25', 'content-length');
+console.log('ok: both framings, both protocols and mixed framing');

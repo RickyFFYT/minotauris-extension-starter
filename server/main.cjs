@@ -6,8 +6,8 @@
  *
  * The host starts this file over stdio and speaks MCP. Two framings are in
  * use: newline-delimited JSON for 2026-07-28 servers, and Content-Length in
- * bytes for 2025-11-25 servers. This file accepts either and answers in the
- * framing it was asked in.
+ * bytes for 2025-11-25 servers. Framing is detected on every message, and the
+ * reply uses the framing of the request it answers.
  *
  * stdout is the wire. Nothing else may be written there. Logs go to stderr.
  */
@@ -35,9 +35,8 @@ const TOOLS = [
 ];
 
 let buffer = Buffer.alloc(0);
-let framing = null;
 
-function writeFrame(message) {
+function writeMessage(message, framing) {
   const body = JSON.stringify(message);
   if (framing === 'newline') {
     process.stdout.write(body + '\n');
@@ -48,12 +47,15 @@ function writeFrame(message) {
   );
 }
 
-function respond(id, result) {
-  writeFrame({ jsonrpc: '2.0', id: id, result: result });
+function respond(id, result, framing) {
+  writeMessage({ jsonrpc: '2.0', id: id, result: result }, framing);
 }
 
-function fail(id, code, message) {
-  writeFrame({ jsonrpc: '2.0', id: id, error: { code: code, message: message } });
+function fail(id, code, message, framing) {
+  writeMessage(
+    { jsonrpc: '2.0', id: id, error: { code: code, message: message } },
+    framing
+  );
 }
 
 function callTool(params) {
@@ -79,7 +81,7 @@ function callTool(params) {
   };
 }
 
-function handle(raw) {
+function handle(raw, framing) {
   let message;
   try {
     message = JSON.parse(raw);
@@ -90,7 +92,7 @@ function handle(raw) {
 
   if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
     if (message && message.id !== undefined) {
-      fail(message.id, -32600, 'Invalid Request');
+      fail(message.id, -32600, 'Invalid Request', framing);
     }
     return;
   }
@@ -106,63 +108,73 @@ function handle(raw) {
   switch (message.method) {
     case 'initialize': {
       const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
-      respond(id, {
-        protocolVersion: SUPPORTED_PROTOCOLS.has(requested) ? requested : PROTOCOL_VERSION,
-        capabilities: { tools: {} },
-        serverInfo: SERVER_INFO,
-      });
+      respond(
+        id,
+        {
+          protocolVersion: SUPPORTED_PROTOCOLS.has(requested) ? requested : PROTOCOL_VERSION,
+          capabilities: { tools: {} },
+          serverInfo: SERVER_INFO,
+        },
+        framing
+      );
       return;
     }
     case 'ping':
-      respond(id, {});
+      respond(id, {}, framing);
       return;
     case 'tools/list':
-      respond(id, { tools: TOOLS });
+      respond(id, { tools: TOOLS }, framing);
       return;
     case 'tools/call':
-      respond(id, callTool(params));
+      respond(id, callTool(params), framing);
       return;
     default:
-      fail(id, -32601, 'Method not found: ' + message.method);
+      fail(id, -32601, 'Method not found: ' + message.method, framing);
   }
 }
 
 function drain() {
   for (;;) {
-    if (framing === null) {
-      const head = buffer.subarray(0, Math.min(buffer.length, 16)).toString('ascii');
-      if (/^content-length:/i.test(head)) {
-        framing = 'content-length';
-      } else if (/^\s*\{/.test(head)) {
-        framing = 'newline';
-      } else {
-        return;
-      }
-    }
+    if (buffer.length === 0) return;
 
-    if (framing === 'content-length') {
+    const head = buffer.subarray(0, Math.min(buffer.length, 16)).toString('ascii');
+
+    if (/^content-length:/i.test(head)) {
       const headerEnd = buffer.indexOf('\r\n\r\n');
       if (headerEnd === -1) return;
+
       const header = buffer.subarray(0, headerEnd).toString('ascii');
       const match = /Content-Length:\s*(\d+)/i.exec(header);
       if (!match) {
         buffer = buffer.subarray(headerEnd + 4);
         continue;
       }
+
       const length = Number(match[1]);
       const start = headerEnd + 4;
       if (buffer.length < start + length) return;
+
       const body = buffer.subarray(start, start + length).toString('utf8');
       buffer = buffer.subarray(start + length);
-      handle(body);
+      handle(body, 'content-length');
       continue;
     }
 
-    const newline = buffer.indexOf('\n');
-    if (newline === -1) return;
-    const line = buffer.subarray(0, newline).toString('utf8').trim();
-    buffer = buffer.subarray(newline + 1);
-    if (line) handle(line);
+    if (/^\s*\{/.test(head)) {
+      const newline = buffer.indexOf('\n');
+      if (newline === -1) return;
+
+      const line = buffer.subarray(0, newline).toString('utf8').trim();
+      buffer = buffer.subarray(newline + 1);
+      if (line) handle(line, 'newline');
+      continue;
+    }
+
+    // A partial header or leading whitespace: wait for more bytes.
+    if (buffer.length < 16 && /^[a-z\s-]*$/i.test(head)) return;
+
+    // An unknown byte must not wedge the stream.
+    buffer = buffer.subarray(1);
   }
 }
 

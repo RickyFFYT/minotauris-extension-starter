@@ -1,6 +1,6 @@
 # Minotauris extension starter
 
-A small, working Minotauris extension. It has a view, one MCP tool and one skill. There are no dependencies, no build step and no `npm install`.
+A small Minotauris extension starter. It has a view, one MCP tool and one skill. There are no dependencies, no build step and no `npm install`.
 
 The point is to show the whole contract in one place before you reach for a framework.
 
@@ -88,7 +88,7 @@ The host starts the process on stdio and speaks MCP. Two framings are in use:
 - Newline-delimited JSON for `2026-07-28` servers.
 - `Content-Length` in bytes for `2025-11-25` servers.
 
-The host negotiates. `server/main.cjs` accepts either and answers in the framing it was asked in. It negotiates `2026-07-28` or `2025-11-25`, and falls back to `2025-11-25` when the host asks for something else.
+The host negotiates. `server/main.cjs` detects the framing on every message and answers in that framing, so a host can mix them. It returns `2026-07-28` or `2025-11-25` to match the request, and falls back to `2025-11-25` when the host asks for something else.
 
 Two rules that break extensions silently:
 
