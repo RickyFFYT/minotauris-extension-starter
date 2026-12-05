@@ -10,7 +10,7 @@ Most agent tools stop at a tool call. A Minotauris extension can also own a view
 
 v0.1.0 is the first public release. The demo video shows the view and `hello_greet` running in the app: [minotauris-starter-hello-demo.mp4](https://github.com/RickyFFYT/minotauris-extension-starter/releases/download/v0.1.0/minotauris-starter-hello-demo.mp4).
 
-Status: one run on one machine (macOS). It has not been tested on Windows, and no outside developer has used it yet. Launch post: [LinkedIn](https://www.linkedin.com/feed/update/urn:li:share:7535070923457097729/).
+Status: one run on one machine (macOS). It has not been tested on Windows, and no outside developer has used it yet. Launch post: [LinkedIn](https://www.linkedin.com/posts/cedrick-benjamin-94176028b_github-rickyffytminotauris-extension-starter-activity-7535070924140785664-g_oS).
 
 ## What is in the box
 
