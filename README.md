@@ -4,7 +4,13 @@ A small Minotauris extension starter. It has a view, one MCP tool and one skill.
 
 The point is to show the whole contract in one place before you reach for a framework.
 
-Most agent tools stop at a tool call. A Minotauris extension can also own a view, carry a skill and run on a schedule. The store can charge for it, and the developer keeps 90% of each sale. This is the smallest version of that.
+Most agent tools stop at a tool call. A Minotauris extension can also own a view and carry a skill. This is the smallest version of that.
+
+## Launch
+
+v0.1.0 is the first public release. The demo video shows the view and `hello_greet` running in the app: [minotauris-starter-hello-demo.mp4](https://github.com/RickyFFYT/minotauris-extension-starter/releases/download/v0.1.0/minotauris-starter-hello-demo.mp4).
+
+Status: one run on one machine (macOS). It has not been tested on Windows, and no outside developer has used it yet. Launch post: [LinkedIn](https://www.linkedin.com/feed/update/urn:li:share:7535070923457097729/).
 
 ## What is in the box
 
@@ -81,7 +87,7 @@ The view is an iframe. It cannot read the app's storage or another extension's c
 
 `ui/bridge.js` implements that handshake and exposes `window.minotauris`. The SDK's `createExtensionBridgeClient` is the canonical client; `ui/bridge.js` is a no-build copy for this example. The host's CSP refuses inline script, so the view loads its scripts with `script src` tags.
 
-The view was checked against the protocol in the public SDK docs. It was not rendered inside the desktop app as part of this repository's test run. If the handshake changes, update `ui/bridge.js` to match the SDK's client.
+The view was checked against the protocol in the public SDK docs. The repository's automated tests do not render it inside the desktop app; the manual run in the demo video does. If the handshake changes, update `ui/bridge.js` to match the SDK's client.
 
 ## The process
 
@@ -111,10 +117,8 @@ The server negotiates `2026-07-28` or `2025-11-25` and detects Content-Length or
 
 Publishing happens in the developer portal. You need a publisher profile with a support email and country, and you need to accept the developer agreement.
 
-- Publishing is free.
-- The developer keeps 90% of each sale. The platform fee is 10%, taken at purchase.
-- A paid extension needs a verified publisher. Payouts go to your own Stripe account; bank details never pass through Minotauris.
-- The SDK docs describe mechanical publishing checks: package checksum, manifest and required listing fields. Confirm the exact review step in the portal, because the developer site also uses the word "review" in places.
+- The portal handles the listing fields, the package checksum and the manifest checks.
+- The SDK docs describe the mechanical publishing checks. Confirm the exact review step in the portal, because the developer site also uses the word "review" in places.
 
 The store is new. It launched with one first-party extension and has no outside publishers yet. That is the honest state, and it is the reason a starter exists.
 
