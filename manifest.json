@@ -1,0 +1,42 @@
+{
+  "manifestVersion": 2,
+  "id": "com.example.hello",
+  "name": "Hello",
+  "version": "0.1.0",
+  "publisher": {
+    "id": "example"
+  },
+  "description": "A minimal extension: one view, one tool, one skill.",
+  "runtime": {
+    "kind": "process",
+    "language": "node",
+    "entry": "server/main.cjs",
+    "transport": "stdio",
+    "startupTimeoutMs": 10000
+  },
+  "view": {
+    "entry": "ui/index.html",
+    "windows": [
+      "workspace"
+    ]
+  },
+  "capabilities": {
+    "tools": true
+  },
+  "contributes": {
+    "views": [
+      {
+        "id": "main",
+        "title": "Hello",
+        "icon": "image"
+      }
+    ],
+    "skills": [
+      "skills/hello.md"
+    ]
+  },
+  "pricing": {
+    "model": "free",
+    "currency": "USD"
+  }
+}

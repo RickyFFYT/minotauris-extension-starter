@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hello</title>
+    <link rel="stylesheet" href="app.css" />
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Minotauris extension</p>
+      <h1 id="greeting">Hello.</h1>
+      <p id="status" class="status">Waiting for the host.</p>
+
+      <form id="form">
+        <label for="name">Name</label>
+        <div class="row">
+          <input id="name" name="name" value="world" autocomplete="off" />
+          <button type="submit">Call hello_greet</button>
+        </div>
+      </form>
+
+      <pre id="result" aria-live="polite"></pre>
+    </main>
+
+    <script src="bridge.js"></script>
+    <script src="view.js"></script>
+  </body>
+</html>

@@ -1,0 +1,173 @@
+#!/usr/bin/env node
+'use strict';
+
+/*
+ * A Minotauris extension process.
+ *
+ * The host starts this file over stdio and speaks MCP. Two framings are in
+ * use: newline-delimited JSON for 2026-07-28 servers, and Content-Length in
+ * bytes for 2025-11-25 servers. This file accepts either and answers in the
+ * framing it was asked in.
+ *
+ * stdout is the wire. Nothing else may be written there. Logs go to stderr.
+ */
+
+const SERVER_INFO = { name: 'hello', version: '0.1.0' };
+const PROTOCOL_VERSION = '2025-11-25';
+
+const TOOLS = [
+  {
+    name: 'hello_greet',
+    description: 'Return a greeting for one name.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: {
+          type: 'string',
+          description: 'Who to greet.',
+        },
+      },
+      required: ['name'],
+      additionalProperties: false,
+    },
+  },
+];
+
+let buffer = Buffer.alloc(0);
+let framing = null;
+
+function writeFrame(message) {
+  const body = JSON.stringify(message);
+  if (framing === 'newline') {
+    process.stdout.write(body + '\n');
+    return;
+  }
+  process.stdout.write(
+    'Content-Length: ' + Buffer.byteLength(body, 'utf8') + '\r\n\r\n' + body
+  );
+}
+
+function respond(id, result) {
+  writeFrame({ jsonrpc: '2.0', id: id, result: result });
+}
+
+function fail(id, code, message) {
+  writeFrame({ jsonrpc: '2.0', id: id, error: { code: code, message: message } });
+}
+
+function callTool(params) {
+  const name = params && params.name;
+  const args = (params && params.arguments) || {};
+
+  if (name !== 'hello_greet') {
+    return {
+      content: [{ type: 'text', text: 'Unknown tool: ' + String(name) }],
+      isError: true,
+    };
+  }
+
+  if (typeof args.name !== 'string' || args.name.trim() === '') {
+    return {
+      content: [{ type: 'text', text: 'Pass a non-empty name.' }],
+      isError: true,
+    };
+  }
+
+  return {
+    content: [{ type: 'text', text: 'Hello, ' + args.name.trim() + '.' }],
+  };
+}
+
+function handle(raw) {
+  let message;
+  try {
+    message = JSON.parse(raw);
+  } catch (error) {
+    process.stderr.write('hello: invalid JSON on stdin: ' + error.message + '\n');
+    return;
+  }
+
+  if (!message || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
+    if (message && message.id !== undefined) {
+      fail(message.id, -32600, 'Invalid Request');
+    }
+    return;
+  }
+
+  const id = message.id;
+  const params = message.params || {};
+
+  // Notifications have no id and must not be answered.
+  if (id === undefined || id === null) {
+    return;
+  }
+
+  switch (message.method) {
+    case 'initialize':
+      respond(id, {
+        protocolVersion: PROTOCOL_VERSION,
+        capabilities: { tools: {} },
+        serverInfo: SERVER_INFO,
+      });
+      return;
+    case 'ping':
+      respond(id, {});
+      return;
+    case 'tools/list':
+      respond(id, { tools: TOOLS });
+      return;
+    case 'tools/call':
+      respond(id, callTool(params));
+      return;
+    default:
+      fail(id, -32601, 'Method not found: ' + message.method);
+  }
+}
+
+function drain() {
+  for (;;) {
+    if (framing === null) {
+      const head = buffer.subarray(0, Math.min(buffer.length, 16)).toString('ascii');
+      if (/^content-length:/i.test(head)) {
+        framing = 'content-length';
+      } else if (/^\s*\{/.test(head)) {
+        framing = 'newline';
+      } else {
+        return;
+      }
+    }
+
+    if (framing === 'content-length') {
+      const headerEnd = buffer.indexOf('\r\n\r\n');
+      if (headerEnd === -1) return;
+      const header = buffer.subarray(0, headerEnd).toString('ascii');
+      const match = /Content-Length:\s*(\d+)/i.exec(header);
+      if (!match) {
+        buffer = buffer.subarray(headerEnd + 4);
+        continue;
+      }
+      const length = Number(match[1]);
+      const start = headerEnd + 4;
+      if (buffer.length < start + length) return;
+      const body = buffer.subarray(start, start + length).toString('utf8');
+      buffer = buffer.subarray(start + length);
+      handle(body);
+      continue;
+    }
+
+    const newline = buffer.indexOf('\n');
+    if (newline === -1) return;
+    const line = buffer.subarray(0, newline).toString('utf8').trim();
+    buffer = buffer.subarray(newline + 1);
+    if (line) handle(line);
+  }
+}
+
+process.stdin.on('data', function (chunk) {
+  buffer = Buffer.concat([buffer, chunk]);
+  drain();
+});
+
+process.stdin.on('end', function () {
+  process.exit(0);
+});
