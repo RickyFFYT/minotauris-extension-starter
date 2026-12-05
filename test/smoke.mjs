@@ -84,16 +84,16 @@ class Client {
   }
 }
 
-async function exercise(framing) {
+async function exercise(framing, protocol) {
   const client = new Client(framing);
   try {
     const init = await client.send('initialize', {
-      protocolVersion: '2025-11-25',
+      protocolVersion: protocol,
       capabilities: {},
       clientInfo: { name: 'smoke', version: '0.0.0' },
     });
     assert.equal(init.serverInfo.name, 'hello');
-    assert.equal(init.protocolVersion, '2025-11-25');
+    assert.equal(init.protocolVersion, protocol);
 
     const listed = await client.send('tools/list');
     assert.equal(listed.tools.length, 1);
@@ -111,12 +111,12 @@ async function exercise(framing) {
     });
     assert.equal(bad.isError, true);
 
-    console.log('ok: ' + framing + ' framing');
+    console.log('ok: ' + framing + ' framing, ' + protocol + ' protocol');
   } finally {
     client.stop();
   }
 }
 
-await exercise('content-length');
-await exercise('newline');
-console.log('ok: both framings');
+await exercise('content-length', '2025-11-25');
+await exercise('newline', '2026-07-28');
+console.log('ok: both framings and both protocols');

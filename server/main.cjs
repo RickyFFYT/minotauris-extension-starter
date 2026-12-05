@@ -14,6 +14,7 @@
 
 const SERVER_INFO = { name: 'hello', version: '0.1.0' };
 const PROTOCOL_VERSION = '2025-11-25';
+const SUPPORTED_PROTOCOLS = new Set(['2026-07-28', '2025-11-25']);
 
 const TOOLS = [
   {
@@ -103,13 +104,15 @@ function handle(raw) {
   }
 
   switch (message.method) {
-    case 'initialize':
+    case 'initialize': {
+      const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : '';
       respond(id, {
-        protocolVersion: PROTOCOL_VERSION,
+        protocolVersion: SUPPORTED_PROTOCOLS.has(requested) ? requested : PROTOCOL_VERSION,
         capabilities: { tools: {} },
         serverInfo: SERVER_INFO,
       });
       return;
+    }
     case 'ping':
       respond(id, {});
       return;

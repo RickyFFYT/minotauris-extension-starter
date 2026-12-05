@@ -20,13 +20,13 @@ Most agent tools stop at a tool call. A Minotauris extension can also own a view
 
 ## Try it without the app
 
-The process is a normal MCP server. Run the test:
+The process is a normal MCP server. Run the checks:
 
 ```sh
-node test/smoke.mjs
+npm test
 ```
 
-It checks `initialize`, `tools/list` and `tools/call` over both framings the host accepts: Content-Length and newline-delimited JSON.
+`test/smoke.mjs` spawns the server and checks `initialize`, `tools/list` and `tools/call` over both framings the host accepts. `test/manifest.mjs` checks the manifest fields and every authored path. Neither needs the desktop app.
 
 ## Load it in the app
 
@@ -77,7 +77,7 @@ The view is an iframe. It cannot read the app's storage or another extension's c
 3. Every later request carries that nonce.
 4. Tool calls go through `tools.call`.
 
-`ui/bridge.js` implements that handshake and exposes `window.minotauris`. The host's CSP refuses inline script, so the view loads its scripts with `script src` tags.
+`ui/bridge.js` implements that handshake and exposes `window.minotauris`. The SDK's `createExtensionBridgeClient` is the canonical client; `ui/bridge.js` is a no-build copy for this example. The host's CSP refuses inline script, so the view loads its scripts with `script src` tags.
 
 The view was checked against the protocol in the public SDK docs. It was not rendered inside the desktop app as part of this repository's test run. If the handshake changes, `bridge.js` is the one file to update.
 
@@ -88,7 +88,7 @@ The host starts the process on stdio and speaks MCP. Two framings are in use:
 - Newline-delimited JSON for `2026-07-28` servers.
 - `Content-Length` in bytes for `2025-11-25` servers.
 
-The host negotiates. `server/main.cjs` accepts either and answers in the framing it was asked in. It declares `2025-11-25`.
+The host negotiates. `server/main.cjs` accepts either and answers in the framing it was asked in. It negotiates `2026-07-28` or `2025-11-25`, and falls back to `2025-11-25` when the host asks for something else.
 
 Two rules that break extensions silently:
 
@@ -106,6 +106,14 @@ Publishing happens in the developer portal. You need a publisher profile with a 
 
 The store is new. It launched with one first-party extension and has no outside publishers yet. That is the honest state, and it is the reason a starter exists.
 
+## Before you publish
+
+- Change `id` to your own reverse-DNS id and rename the folder to match. A mismatch is refused.
+- Change `publisher.id`, `name`, `description` and `version`.
+- Replace `hello_greet` and `skills/hello.md` with your own tool and instructions.
+- Run `npm test`.
+- Load it with `extensions.status` before you upload.
+
 ## Links
 
 - Extension SDK: <https://www.minotauris.app/docs/extensions>
@@ -115,4 +123,4 @@ The store is new. It launched with one first-party extension and has no outside 
 
 ## License
 
-MIT. Copy it, rename it, ship it.
+MIT. Copy it, change the id, ship it.
