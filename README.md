@@ -97,6 +97,16 @@ Two rules that break extensions silently:
 - `stdout` is the wire. One stray `console.log` corrupts the stream. Log to `stderr`.
 - A notification has no `id` and must not be answered.
 
+### Run the server directly
+
+The process is a normal MCP stdio server. Any MCP client can start it with an absolute path:
+
+```json
+{"mcpServers":{"hello":{"command":"node","args":["/absolute/path/to/minotauris-extension-starter/server/main.cjs"]}}}
+```
+
+The server negotiates `2026-07-28` or `2025-11-25` and detects Content-Length or newline framing, so the client does not need a framing option.
+
 ## Publish it
 
 Publishing happens in the developer portal. You need a publisher profile with a support email and country, and you need to accept the developer agreement.
