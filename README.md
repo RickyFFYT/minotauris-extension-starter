@@ -117,8 +117,7 @@ The server negotiates `2026-07-28` or `2025-11-25` and detects Content-Length or
 
 Publishing happens in the developer portal. You need a publisher profile with a support email and country, and you need to accept the developer agreement.
 
-- The portal handles the listing fields, the package checksum and the manifest checks.
-- The SDK docs describe the mechanical publishing checks. Confirm the exact review step in the portal, because the developer site also uses the word "review" in places.
+- The SDK docs describe mechanical publishing checks: package checksum, manifest and required listing fields. Confirm the exact review step in the portal, because the developer site also uses the word "review" in places.
 
 The store is new. It launched with one first-party extension and has no outside publishers yet. That is the honest state, and it is the reason a starter exists.
 
